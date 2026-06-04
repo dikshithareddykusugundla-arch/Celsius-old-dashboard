@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>Batch Traceability Dashboard</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0c1220;
+      --sidebar: #111827;
+      --surface: #1a2236;
+      --surface2: #202d42;
+      --border: #2a3a52;
+      --border2: #3a4f6a;
+      --text: #f0f4ff;
+      --text2: #8fa3bf;
+      --text3: #4d6080;
+      --amber: #f59e0b;
+      --amber-d: #b45309;
+      --amber-l: #fde68a;
+      --teal: #14b8a6;
+      --teal-l: #99f6e4;
+      --red: #ef4444;
+      --red-l: #fecaca;
+      --green: #22c55e;
+      --green-l: #bbf7d0;
+      --blue: #3b82f6;
+      --blue-l: #bfdbfe;
+      --purple: #a855f7;
+      --radius: 10px;
+      --radius-lg: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Instrument Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* SIDEBAR */
+    #sidebar {
+      width: 240px;
+      min-width: 240px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .sb-brand {
+      padding: 24px 20px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sb-brand-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+
+    .sb-icon {
+      width: 32px;
+      height: 32px;
+      background: var(--amber);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+    }
+
+    .sb-title {
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--text);
+      letter-spacing: -.3px;
+    }
+
+    .sb-sub {
+      font-size: 11px;
+      color: var(--text3);
+      letter-spacing: .02em;
+    }
+
+    .sb-nav {
+      padding: 16px 12px;
+      flex: 1;
+    }
+
+    .sb-section {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text3);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      padding: 0 8px;
+      margin-bottom: 6px;
+      margin-top: 16px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      color: var(--text2);
+      font-size: 13px;
+      font-weight: 500;
+      transition: all .15s;
+      margin-bottom: 2px;
+    }
+
+    .nav-item:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .nav-item.active {
+      background: linear-gradient(135deg, rgba(245, 158, 11, .18), rgba(245, 158, 11, .06));
+      color: var(--amber);
+      border: 1px solid rgba(245, 158, 11, .2);
+    }
+
+    .nav-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text3);
+    }
+
+    .nav-item.active .nav-dot {
+      background: var(--amber);
+    }
+
+    .nav-item svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .sb-upload {
+      padding: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .upload-btn {
+      width: 100%;
+      padding: 10px;
+      background: var(--surface);
+      border: 1px dashed var(--border2);
+      border-radius: var(--radius);
+      color: var(--text2);
+      font-size: 12px;
+      cursor: pointer;
+      text-align: center;
+      transition: all .2s;
+      font-family: 'Instrument Sans', sans-serif;
+    }
+
+    .upload-btn:hover {
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    .upload-status {
+      font-size: 11px;
+      color: var(--green);
+      text-align: center;
+      margin-top: 6px;
+      display: none;
+    }
+
+    #fileInput {
+      display: none;
+    }
+
+    /* MAIN */
+    #main {
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      height: 56px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 28px;
+      flex-shrink: 0;
+    }
+
+    .topbar-title {
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 18px;
+    }
+
+    .topbar-meta {
+      font-size: 12px;
+      color: var(--text3);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .badge-warn {
+      background: rgba(239, 68, 68, .15);
+      color: var(--red);
+      border: 1px solid rgba(239, 68, 68, .3);
+    }
+
+    .badge-ok {
+      background: rgba(34, 197, 94, .12);
+      color: var(--green);
+      border: 1px solid rgba(34, 197, 94, .25);
+    }
+
+    /* CONTENT AREA */
+    #content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 28px;
+    }
+
+    .view {
+      display: none;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    /* KPI CARDS */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text3);
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      margin-bottom: 10px;
+    }
+
+    .kpi-val {
+      font-family: 'Syne', sans-serif;
+      font-size: 30px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--text2);
+      margin-top: 6px;
+    }
+
+    .kpi-amber .kpi-val {
+      color: var(--amber);
+    }
+
+    .kpi-teal .kpi-val {
+      color: var(--teal);
+    }
+
+    .kpi-green .kpi-val {
+      color: var(--green);
+    }
+
+    .kpi-red .kpi-val {
+      color: var(--red);
+    }
+
+    /* CHARTS */
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+    }
+
+    .chart-card.wide {
+      grid-column: span 2;
+    }
+
+    .chart-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .chart-sub {
+      font-size: 11px;
+      color: var(--text3);
+      margin-bottom: 16px;
+    }
+
+    .chart-wrap {
+      position: relative;
+    }
+
+    /* TRACE PANELS */
+    .trace-layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 16px;
+    }
+
+    .trace-left {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .trace-left-hdr {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .trace-left-title {
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+
+    .trace-search {
+      width: 100%;
+      padding: 8px 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 12px;
+      font-family: 'Instrument Sans', sans-serif;
+      outline: none;
+    }
+
+    .trace-search:focus {
+      border-color: var(--amber);
+    }
+
+    .trace-list {
+      overflow-y: auto;
+      max-height: calc(100vh - 280px);
+    }
+
+    .trace-item {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background .12s;
+    }
+
+    .trace-item:hover {
+      background: var(--surface2);
+    }
+
+    .trace-item.active {
+      background: rgba(245, 158, 11, .1);
+      border-left: 3px solid var(--amber);
+    }
+
+    .trace-item-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+
+    .trace-item-code {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--text3);
+    }
+
+    .trace-item-meta {
+      font-size: 11px;
+      color: var(--text2);
+      margin-top: 2px;
+    }
+
+    .trace-right {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 22px 24px;
+    }
+
+    .trace-right-hdr {
+      margin-bottom: 18px;
+    }
+
+    .trace-right-title {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 18px;
+      margin-bottom: 4px;
+    }
+
+    .trace-right-meta {
+      font-size: 12px;
+      color: var(--text2);
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .chip {
+      padding: 4px 12px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .chip-blue {
+      background: rgba(59, 130, 246, .15);
+      color: var(--blue-l);
+      border: 1px solid rgba(59, 130, 246, .3);
+    }
+
+    .chip-amber {
+      background: rgba(245, 158, 11, .15);
+      color: var(--amber-l);
+      border: 1px solid rgba(245, 158, 11, .3);
+    }
+
+    .chip-red {
+      background: rgba(239, 68, 68, .15);
+      color: var(--red-l);
+      border: 1px solid rgba(239, 68, 68, .3);
+    }
+
+    .chip-green {
+      background: rgba(34, 197, 94, .12);
+      color: var(--green-l);
+      border: 1px solid rgba(34, 197, 94, .25);
+    }
+
+    .section-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--text3);
+      margin-bottom: 10px;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .data-table th {
+      text-align: left;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--text3);
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .data-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(42, 58, 82, .5);
+      font-size: 13px;
+      vertical-align: middle;
+    }
+
+    .data-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .data-table tr:hover td {
+      background: rgba(255, 255, 255, .03);
+    }
+
+    .lot-pill {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 8px;
+      color: var(--text2);
+    }
+
+    .status-ok {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--green);
+    }
+
+    .status-warn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--amber);
+    }
+
+    .status-hold {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--red);
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+    }
+
+    .dot-green {
+      background: var(--green);
+    }
+
+    .dot-amber {
+      background: var(--amber);
+    }
+
+    .dot-red {
+      background: var(--red);
+    }
+
+    .lot-group {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+
+    .lot-group-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .lot-group-batches {
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .batch-tag {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: rgba(59, 130, 246, .12);
+      color: var(--blue-l);
+      border: 1px solid rgba(59, 130, 246, .25);
+    }
+
+    .batch-tag.flagged {
+      background: rgba(239, 68, 68, .12);
+      color: var(--red-l);
+      border-color: rgba(239, 68, 68, .3);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text3);
+    }
+
+    .empty-state-icon {
+      font-size: 36px;
+      margin-bottom: 12px;
+    }
+
+    .empty-state-text {
+      font-size: 14px;
+    }
+
+    /* ALERT BAR */
+    .alert-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(239, 68, 68, .08);
+      border: 1px solid rgba(239, 68, 68, .2);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      font-size: 13px;
+      color: var(--red-l);
+    }
+
+    .alert-bar svg {
+      flex-shrink: 0;
+      color: var(--red);
+    }
+
+    /* SCROLLBAR */
+    ::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border2);
+      border-radius: 3px;
+    }
+
+    /* ANIM */
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .view.active {
+      animation: fadeIn .25s ease;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="sidebar">
+    <div class="sb-brand">
+      <div class="sb-brand-top">
+        <div class="sb-icon">⚗️</div>
+        <div>
+          <div class="sb-title">TraceBoard</div>
+        </div>
+      </div>
+      <div class="sb-sub">Cosmetics Batch Traceability</div>
+    </div>
+    <div class="sb-nav">
+      <div class="sb-section">Overview</div>
+      <div class="nav-item active" onclick="showView('dashboard')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="7" height="7" />
+          <rect x="14" y="3" width="7" height="7" />
+          <rect x="14" y="14" width="7" height="7" />
+          <rect x="3" y="14" width="7" height="7" />
+        </svg>
+        Dashboard
+      </div>
+      <div class="sb-section">Traceability</div>
+      <div class="nav-item" onclick="showView('forward')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12h18M13 6l6 6-6 6" />
+        </svg>
+        Forward Trace
+      </div>
+      <div class="nav-item" onclick="showView('reverse')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12H3M11 6L5 12l6 6" />
+        </svg>
+        Reverse Trace
+      </div>
+      <div class="sb-section">Records</div>
+      <div class="nav-item" onclick="showView('rms')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path
+            d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18" />
+        </svg>
+        RM Register
+      </div>
+      <div class="nav-item" onclick="showView('batches')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M20 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2zm-8-4l-4 4h8l-4-4z" />
+        </svg>
+        Batch Record
+      </div>
+    </div>
+    <div class="sb-upload">
+      <div class="upload-btn" onclick="document.getElementById('fileInput').click()">
+        📂 Upload your Excel file
+      </div>
+      <div class="upload-status" id="uploadStatus">✓ File loaded successfully</div>
+      <input type="file" id="fileInput" accept=".xlsx,.xls" onchange="loadExcel(event)" />
+      <div style="font-size:10px;color:var(--text3);text-align:center;margin-top:8px;">Reads RM Register, Batch Record
+        &amp; Usage Log sheets</div>
+    </div>
+  </div>
+
+  <div id="main">
+    <div class="topbar">
+      <div class="topbar-title" id="topbarTitle">Dashboard</div>
+      <div class="topbar-meta" id="topbarMeta"></div>
+    </div>
+
+    <div id="content">
+
+      <!-- DASHBOARD -->
+      <div class="view active" id="view-dashboard">
+        <div id="alertBar" style="display:none;" class="alert-bar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          <span id="alertText"></span>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi kpi-amber">
+            <div class="kpi-label">Total Batches</div>
+            <div class="kpi-val" id="kpi1">—</div>
+            <div class="kpi-sub" id="kpi1s"></div>
+          </div>
+          <div class="kpi kpi-teal">
+            <div class="kpi-label">RM Lots Tracked</div>
+            <div class="kpi-val" id="kpi2">—</div>
+            <div class="kpi-sub" id="kpi2s"></div>
+          </div>
+          <div class="kpi kpi-green">
+            <div class="kpi-label">Total Units Produced</div>
+            <div class="kpi-val" id="kpi3">—</div>
+            <div class="kpi-sub" id="kpi3s"></div>
+          </div>
+          <div class="kpi kpi-red">
+            <div class="kpi-label">Flagged / On Hold</div>
+            <div class="kpi-val" id="kpi4">—</div>
+            <div class="kpi-sub" id="kpi4s"></div>
+          </div>
+        </div>
+        <div class="chart-grid">
+          <div class="chart-card wide">
+            <div class="chart-title">Batch Production — Units by Product</div>
+            <div class="chart-sub">Quantity produced per batch</div>
+            <div class="chart-wrap"><canvas id="chartBatches" height="180"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">RM Categories</div>
+            <div class="chart-sub">Breakdown of raw material types</div>
+            <div class="chart-wrap"><canvas id="chartCats" height="180"></canvas></div>
+          </div>
+        </div>
+        <div class="chart-grid" style="grid-template-columns:1fr 1fr;">
+          <div class="chart-card">
+            <div class="chart-title">Most Used Raw Materials</div>
+            <div class="chart-sub">By number of batches each RM appears in</div>
+            <div class="chart-wrap"><canvas id="chartRMs" height="180"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Batch Status Overview</div>
+            <div class="chart-sub">Released vs on-hold batches</div>
+            <div class="chart-wrap"><canvas id="chartStatus" height="180"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FORWARD TRACE -->
+      <div class="view" id="view-forward">
+        <div class="trace-layout">
+          <div class="trace-left">
+            <div class="trace-left-hdr">
+              <div class="trace-left-title">Select a Batch</div>
+              <input class="trace-search" placeholder="Search batch or product..."
+                oninput="filterList('fwdList',this.value)" style="margin-top:8px;" />
+            </div>
+            <div class="trace-list" id="fwdList"></div>
+          </div>
+          <div class="trace-right" id="fwdDetail">
+            <div class="empty-state">
+              <div class="empty-state-icon">→</div>
+              <div class="empty-state-text">Select a batch to see all raw materials used</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- REVERSE TRACE -->
+      <div class="view" id="view-reverse">
+        <div class="trace-layout">
+          <div class="trace-left">
+            <div class="trace-left-hdr">
+              <div class="trace-left-title">Select a Raw Material</div>
+              <input class="trace-search" placeholder="Search RM name or code..."
+                oninput="filterList('revList',this.value)" style="margin-top:8px;" />
+            </div>
+            <div class="trace-list" id="revList"></div>
+          </div>
+          <div class="trace-right" id="revDetail">
+            <div class="empty-state">
+              <div class="empty-state-icon">←</div>
+              <div class="empty-state-text">Select a raw material to see all affected batches</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RM REGISTER -->
+      <div class="view" id="view-rms">
+        <div
+          style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:0;overflow:hidden;">
+          <div
+            style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:14px;">Raw Material Register</div>
+              <div style="font-size:12px;color:var(--text3);margin-top:2px;">All RM lots received from vendors</div>
+            </div>
+            <input class="trace-search" style="width:220px;" placeholder="Search..."
+              oninput="filterTable('rmTable',this.value)" />
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="data-table" id="rmTable">
+              <thead>
+                <tr>
+                  <th>RM Name</th>
+                  <th>RM Code</th>
+                  <th>Category</th>
+                  <th>Vendor</th>
+                  <th>Vendor Lot #</th>
+                  <th>Date Received</th>
+                  <th>Qty</th>
+                  <th>Expiry</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="rmBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- BATCH RECORD -->
+      <div class="view" id="view-batches">
+        <div
+          style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:0;overflow:hidden;">
+          <div
+            style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:14px;">Batch Manufacturing Record
+              </div>
+              <div style="font-size:12px;color:var(--text3);margin-top:2px;">All production batches</div>
+            </div>
+            <input class="trace-search" style="width:220px;" placeholder="Search..."
+              oninput="filterTable('batchTable',this.value)" />
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="data-table" id="batchTable">
+              <thead>
+                <tr>
+                  <th>Batch #</th>
+                  <th>Product</th>
+                  <th>Category</th>
+                  <th>Mfg Date</th>
+                  <th>Qty Produced</th>
+                  <th>Status</th>
+                  <th>Approved By</th>
+                  <th>RMs Used</th>
+                </tr>
+              </thead>
+              <tbody id="batchBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // ── SAMPLE DATA ───────────────────────────────────────────────────────────────
+    const SAMPLE = {
+      rms: [
+        { name: "Shea Butter", code: "RM-001", cat: "Base", vendor: "Green Earth Suppliers", lot: "VND-SB-2024-045", received: "20/06/2024", qty: "50 kg", expiry: "30/06/2026", status: "Cleared" },
+        { name: "Shea Butter", code: "RM-001", cat: "Base", vendor: "Green Earth Suppliers", lot: "VND-SB-2024-061", received: "10/07/2024", qty: "50 kg", expiry: "30/06/2026", status: "Cleared" },
+        { name: "Distilled Water", code: "RM-002", cat: "Solvent", vendor: "AquaPure Ltd", lot: "VND-DW-2024-055", received: "01/06/2024", qty: "200 L", expiry: "30/06/2025", status: "Cleared" },
+        { name: "Distilled Water", code: "RM-002", cat: "Solvent", vendor: "AquaPure Ltd", lot: "VND-DW-2024-060", received: "15/07/2024", qty: "200 L", expiry: "30/06/2025", status: "Cleared" },
+        { name: "Aloe Vera Gel", code: "RM-006", cat: "Active", vendor: "Nature's Best", lot: "VND-AV-2024-038", received: "05/06/2024", qty: "30 kg", expiry: "28/02/2026", status: "Cleared" },
+        { name: "Rose Water", code: "RM-007", cat: "Active", vendor: "FloraX", lot: "VND-RW-2024-012", received: "01/06/2024", qty: "40 L", expiry: "31/03/2025", status: "Cleared" },
+        { name: "Glycerin", code: "RM-009", cat: "Humectant", vendor: "ChemSupply Co", lot: "VND-GL-2024-014", received: "10/06/2024", qty: "25 kg", expiry: "31/07/2027", status: "Cleared" },
+        { name: "Cetyl Alcohol", code: "RM-012", cat: "Emollient", vendor: "ChemSupply Co", lot: "VND-CA-2024-031", received: "01/06/2024", qty: "15 kg", expiry: "31/01/2027", status: "Cleared" },
+        { name: "Emulsifier MF", code: "RM-015", cat: "Emulsifier", vendor: "SpecChem Ltd", lot: "VND-EM-2024-007", received: "15/05/2024", qty: "10 kg", expiry: "31/03/2026", status: "Check" },
+        { name: "Emulsifier MF", code: "RM-015", cat: "Emulsifier", vendor: "SpecChem Ltd", lot: "VND-EM-2024-011", received: "20/07/2024", qty: "10 kg", expiry: "31/03/2026", status: "Cleared" },
+        { name: "Preservative XT", code: "RM-019", cat: "Preservative", vendor: "SafeGuard Chem", lot: "VND-PX-2024-089", received: "01/06/2024", qty: "5 kg", expiry: "31/12/2025", status: "Cleared" },
+        { name: "Preservative XT", code: "RM-019", cat: "Preservative", vendor: "SafeGuard Chem", lot: "VND-PX-2024-091", received: "25/07/2024", qty: "5 kg", expiry: "31/12/2025", status: "Cleared" },
+        { name: "Fragrance Oil A", code: "RM-023", cat: "Fragrance", vendor: "AromaLux", lot: "VND-FA-2024-004", received: "15/05/2024", qty: "3 L", expiry: "31/08/2025", status: "Check" },
+        { name: "L-Ascorbic Acid", code: "RM-034", cat: "Active", vendor: "VitaSource", lot: "VND-LA-2024-017", received: "12/06/2024", qty: "5 kg", expiry: "30/04/2025", status: "Cleared" },
+        { name: "Hyaluronic Acid", code: "RM-041", cat: "Active", vendor: "BioActives Ltd", lot: "VND-HA-2024-009", received: "01/06/2024", qty: "3 kg", expiry: "30/09/2026", status: "Cleared" },
+        { name: "Vitamin E", code: "RM-044", cat: "Antioxidant", vendor: "VitaSource", lot: "VND-VE-2024-013", received: "10/06/2024", qty: "5 L", expiry: "31/08/2026", status: "Cleared" },
+        { name: "Niacinamide", code: "RM-052", cat: "Active", vendor: "VitaSource", lot: "VND-NI-2024-022", received: "15/06/2024", qty: "4 kg", expiry: "30/11/2025", status: "Cleared" },
+        { name: "Niacinamide", code: "RM-052", cat: "Active", vendor: "VitaSource", lot: "VND-NI-2024-029", received: "05/08/2024", qty: "4 kg", expiry: "30/11/2025", status: "Cleared" },
+        { name: "Witch Hazel", code: "RM-058", cat: "Astringent", vendor: "HerbalPure", lot: "VND-WH-2024-033", received: "20/06/2024", qty: "20 L", expiry: "31/01/2026", status: "Cleared" },
+        { name: "Retinol 0.5%", code: "RM-071", cat: "Active", vendor: "DermActive Co", lot: "VND-RT-2024-002", received: "01/06/2024", qty: "2 kg", expiry: "31/05/2025", status: "Cleared" },
+        { name: "Peptide Complex", code: "RM-083", cat: "Active", vendor: "BioActives Ltd", lot: "VND-PC-2024-018", received: "20/06/2024", qty: "3 kg", expiry: "31/10/2025", status: "Cleared" },
+        { name: "Kojic Acid", code: "RM-092", cat: "Active", vendor: "VitaSource", lot: "VND-KA-2024-005", received: "01/06/2024", qty: "2 kg", expiry: "31/03/2026", status: "Cleared" },
+        { name: "Zinc Oxide", code: "RM-101", cat: "UV Filter", vendor: "SunChem Ltd", lot: "VND-ZO-2024-041", received: "10/07/2024", qty: "30 kg", expiry: "31/12/2027", status: "Cleared" },
+        { name: "Titanium Dioxide", code: "RM-104", cat: "UV Filter", vendor: "SunChem Ltd", lot: "VND-TD-2024-019", received: "10/07/2024", qty: "20 kg", expiry: "31/12/2027", status: "Cleared" },
+        { name: "Ceramide Complex", code: "RM-112", cat: "Active", vendor: "BioActives Ltd", lot: "VND-CC-2024-008", received: "01/06/2024", qty: "2 kg", expiry: "31/01/2027", status: "Cleared" },
+      ],
+      batches: [
+        { batch: "FP-CREAM-2024-001", product: "Moisturizing Cream", cat: "Cream", date: "03/07/2024", qty: 500, unit: "units", status: "Released", approver: "J. Smith" },
+        { batch: "FP-SERM-2024-002", product: "Vitamin C Serum", cat: "Serum", date: "10/07/2024", qty: 300, unit: "units", status: "Released", approver: "J. Smith" },
+        { batch: "FP-LOTI-2024-003", product: "Aloe Body Lotion", cat: "Lotion", date: "15/07/2024", qty: 800, unit: "units", status: "On Hold", approver: "M. Patel" },
+        { batch: "FP-TONR-2024-004", product: "Hydrating Toner", cat: "Toner", date: "22/07/2024", qty: 250, unit: "units", status: "Released", approver: "J. Smith" },
+        { batch: "FP-CREAM-2024-005", product: "Anti-Aging Cream", cat: "Cream", date: "05/08/2024", qty: 400, unit: "units", status: "Released", approver: "M. Patel" },
+        { batch: "FP-SERM-2024-006", product: "Brightening Serum", cat: "Serum", date: "12/08/2024", qty: 200, unit: "units", status: "Released", approver: "J. Smith" },
+        { batch: "FP-LOTI-2024-007", product: "Sunscreen SPF 50", cat: "Lotion", date: "20/08/2024", qty: 600, unit: "units", status: "Released", approver: "M. Patel" },
+        { batch: "FP-CREAM-2024-008", product: "Night Repair Cream", cat: "Cream", date: "01/09/2024", qty: 350, unit: "units", status: "On Hold", approver: "J. Smith" },
+      ],
+      usage: [
+        { batch: "FP-CREAM-2024-001", product: "Moisturizing Cream", rm: "Shea Butter", lot: "VND-SB-2024-045", code: "RM-001", qty: "5", unit: "kg" },
+        { batch: "FP-CREAM-2024-001", product: "Moisturizing Cream", rm: "Rose Water", lot: "VND-RW-2024-012", code: "RM-007", qty: "3", unit: "L" },
+        { batch: "FP-CREAM-2024-001", product: "Moisturizing Cream", rm: "Cetyl Alcohol", lot: "VND-CA-2024-031", code: "RM-012", qty: "1.2", unit: "kg" },
+        { batch: "FP-CREAM-2024-001", product: "Moisturizing Cream", rm: "Preservative XT", lot: "VND-PX-2024-089", code: "RM-019", qty: "0.5", unit: "kg" },
+        { batch: "FP-CREAM-2024-001", product: "Moisturizing Cream", rm: "Fragrance Oil A", lot: "VND-FA-2024-004", code: "RM-023", qty: "0.2", unit: "L" },
+        { batch: "FP-SERM-2024-002", product: "Vitamin C Serum", rm: "L-Ascorbic Acid", lot: "VND-LA-2024-017", code: "RM-034", qty: "0.8", unit: "kg" },
+        { batch: "FP-SERM-2024-002", product: "Vitamin C Serum", rm: "Hyaluronic Acid", lot: "VND-HA-2024-009", code: "RM-041", qty: "0.4", unit: "kg" },
+        { batch: "FP-SERM-2024-002", product: "Vitamin C Serum", rm: "Niacinamide", lot: "VND-NI-2024-022", code: "RM-052", qty: "0.3", unit: "kg" },
+        { batch: "FP-SERM-2024-002", product: "Vitamin C Serum", rm: "Distilled Water", lot: "VND-DW-2024-055", code: "RM-002", qty: "6", unit: "L" },
+        { batch: "FP-SERM-2024-002", product: "Vitamin C Serum", rm: "Preservative XT", lot: "VND-PX-2024-089", code: "RM-019", qty: "0.2", unit: "kg" },
+        { batch: "FP-LOTI-2024-003", product: "Aloe Body Lotion", rm: "Aloe Vera Gel", lot: "VND-AV-2024-038", code: "RM-006", qty: "8", unit: "kg" },
+        { batch: "FP-LOTI-2024-003", product: "Aloe Body Lotion", rm: "Glycerin", lot: "VND-GL-2024-014", code: "RM-009", qty: "2.5", unit: "kg" },
+        { batch: "FP-LOTI-2024-003", product: "Aloe Body Lotion", rm: "Shea Butter", lot: "VND-SB-2024-045", code: "RM-001", qty: "3", unit: "kg" },
+        { batch: "FP-LOTI-2024-003", product: "Aloe Body Lotion", rm: "Emulsifier MF", lot: "VND-EM-2024-007", code: "RM-015", qty: "1", unit: "kg" },
+        { batch: "FP-TONR-2024-004", product: "Hydrating Toner", rm: "Rose Water", lot: "VND-RW-2024-012", code: "RM-007", qty: "7", unit: "L" },
+        { batch: "FP-TONR-2024-004", product: "Hydrating Toner", rm: "Hyaluronic Acid", lot: "VND-HA-2024-009", code: "RM-041", qty: "0.2", unit: "kg" },
+        { batch: "FP-TONR-2024-004", product: "Hydrating Toner", rm: "Witch Hazel", lot: "VND-WH-2024-033", code: "RM-058", qty: "2", unit: "L" },
+        { batch: "FP-TONR-2024-004", product: "Hydrating Toner", rm: "Preservative XT", lot: "VND-PX-2024-091", code: "RM-019", qty: "0.15", unit: "kg" },
+        { batch: "FP-CREAM-2024-005", product: "Anti-Aging Cream", rm: "Retinol 0.5%", lot: "VND-RT-2024-002", code: "RM-071", qty: "0.1", unit: "kg" },
+        { batch: "FP-CREAM-2024-005", product: "Anti-Aging Cream", rm: "Shea Butter", lot: "VND-SB-2024-061", code: "RM-001", qty: "4", unit: "kg" },
+        { batch: "FP-CREAM-2024-005", product: "Anti-Aging Cream", rm: "Peptide Complex", lot: "VND-PC-2024-018", code: "RM-083", qty: "0.3", unit: "kg" },
+        { batch: "FP-CREAM-2024-005", product: "Anti-Aging Cream", rm: "Cetyl Alcohol", lot: "VND-CA-2024-031", code: "RM-012", qty: "1", unit: "kg" },
+        { batch: "FP-SERM-2024-006", product: "Brightening Serum", rm: "Kojic Acid", lot: "VND-KA-2024-005", code: "RM-092", qty: "0.2", unit: "kg" },
+        { batch: "FP-SERM-2024-006", product: "Brightening Serum", rm: "Niacinamide", lot: "VND-NI-2024-029", code: "RM-052", qty: "0.5", unit: "kg" },
+        { batch: "FP-SERM-2024-006", product: "Brightening Serum", rm: "Distilled Water", lot: "VND-DW-2024-060", code: "RM-002", qty: "5", unit: "L" },
+        { batch: "FP-SERM-2024-006", product: "Brightening Serum", rm: "Vitamin E", lot: "VND-VE-2024-013", code: "RM-044", qty: "0.3", unit: "L" },
+        { batch: "FP-LOTI-2024-007", product: "Sunscreen SPF 50", rm: "Zinc Oxide", lot: "VND-ZO-2024-041", code: "RM-101", qty: "6", unit: "kg" },
+        { batch: "FP-LOTI-2024-007", product: "Sunscreen SPF 50", rm: "Titanium Dioxide", lot: "VND-TD-2024-019", code: "RM-104", qty: "3", unit: "kg" },
+        { batch: "FP-LOTI-2024-007", product: "Sunscreen SPF 50", rm: "Emulsifier MF", lot: "VND-EM-2024-011", code: "RM-015", qty: "2", unit: "kg" },
+        { batch: "FP-LOTI-2024-007", product: "Sunscreen SPF 50", rm: "Glycerin", lot: "VND-GL-2024-014", code: "RM-009", qty: "1.5", unit: "kg" },
+        { batch: "FP-CREAM-2024-008", product: "Night Repair Cream", rm: "Retinol 0.5%", lot: "VND-RT-2024-002", code: "RM-071", qty: "0.15", unit: "kg" },
+        { batch: "FP-CREAM-2024-008", product: "Night Repair Cream", rm: "Ceramide Complex", lot: "VND-CC-2024-008", code: "RM-112", qty: "0.8", unit: "kg" },
+        { batch: "FP-CREAM-2024-008", product: "Night Repair Cream", rm: "Shea Butter", lot: "VND-SB-2024-061", code: "RM-001", qty: "3.5", unit: "kg" },
+        { batch: "FP-CREAM-2024-008", product: "Night Repair Cream", rm: "Fragrance Oil A", lot: "VND-FA-2024-004", code: "RM-023", qty: "0.1", unit: "L" },
+      ]
+    };
+
+    let DATA = SAMPLE;
+    let charts = {};
+
+    // ── EXCEL LOADER ──────────────────────────────────────────────────────────────
+    function loadExcel(e) {
+      const file = e.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const wb = XLSX.read(ev.target.result, { type: 'binary' });
+          const rmSheet = wb.Sheets[wb.SheetNames.find(n => n.includes('RM'))] || wb.Sheets[wb.SheetNames[1]];
+          const batchSheet = wb.Sheets[wb.SheetNames.find(n => n.includes('Batch'))] || wb.Sheets[wb.SheetNames[2]];
+          const usageSheet = wb.Sheets[wb.SheetNames.find(n => n.includes('Usage'))] || wb.Sheets[wb.SheetNames[3]];
+          const rmRaw = XLSX.utils.sheet_to_json(rmSheet, { defval: '' });
+          const bRaw = XLSX.utils.sheet_to_json(batchSheet, { defval: '' });
+          const uRaw = XLSX.utils.sheet_to_json(usageSheet, { defval: '' });
+          DATA = {
+            rms: rmRaw.map(r => ({
+              name: r['Raw Material Name'] || r[Object.keys(r)[0]] || '',
+              code: r['RM Code'] || r['Internal RM Code'] || '',
+              cat: r['Category'] || '',
+              vendor: r['Vendor Name'] || '',
+              lot: r['Vendor Lot #'] || '',
+              received: r['Date Received'] || '',
+              qty: `${r['Qty Received'] || ''} ${r['Unit'] || ''}`.trim(),
+              expiry: r['Expiry Date'] || '',
+              status: (r['QC Status'] || '').includes('Check') ? 'Check' : 'Cleared'
+            })).filter(r => r.lot),
+            batches: bRaw.map(b => ({
+              batch: b['Batch Number'] || '',
+              product: b['Product Name'] || '',
+              cat: b['Category'] || '',
+              date: b['Mfg Date'] || '',
+              qty: Number(b['Qty Produced']) || 0,
+              unit: b['Unit'] || 'units',
+              status: (b['QC Status'] || b['Status'] || '').includes('Hold') ? 'On Hold' : 'Released',
+              approver: b['Approved By'] || ''
+            })).filter(b => b.batch),
+            usage: uRaw.map(u => ({
+              batch: u['Batch Number'] || '',
+              product: u['Product Name'] || '',
+              rm: u['RM Name'] || '',
+              lot: u['Vendor Lot #'] || '',
+              code: u['RM Code'] || '',
+              qty: String(u['Qty Used'] || ''),
+              unit: u['Unit'] || ''
+            })).filter(u => u.batch)
+          };
+          document.getElementById('uploadStatus').style.display = 'block';
+          document.getElementById('uploadStatus').textContent = `✓ ${file.name} loaded`;
+          render();
+        } catch (err) {
+          alert('Could not read Excel file. Make sure it has RM Register, Batch Record, and Usage Log sheets.');
+        }
+      };
+      reader.readAsBinaryString(file);
+    }
+
+    // ── NAV ───────────────────────────────────────────────────────────────────────
+    const titles = { dashboard: 'Dashboard', forward: 'Forward Traceability', reverse: 'Reverse Traceability', rms: 'RM Register', batches: 'Batch Record' };
+    function showView(v) {
+      document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+      document.getElementById('view-' + v).classList.add('active');
+      event.currentTarget.classList.add('active');
+      document.getElementById('topbarTitle').textContent = titles[v];
+    }
+
+    // ── RENDER ALL ────────────────────────────────────────────────────────────────
+    function render() {
+      renderKPIs(); renderCharts(); renderForwardList(); renderReverseList();
+      renderRMTable(); renderBatchTable();
+    }
+
+    function renderKPIs() {
+      const { batches, rms, usage } = DATA;
+      const flagged = rms.filter(r => r.status === 'Check').length + batches.filter(b => b.status === 'On Hold').length;
+      const totalUnits = batches.reduce((s, b) => s + b.qty, 0);
+      document.getElementById('kpi1').textContent = batches.length;
+      document.getElementById('kpi1s').textContent = `${batches.filter(b => b.status === 'Released').length} released`;
+      document.getElementById('kpi2').textContent = rms.length;
+      document.getElementById('kpi2s').textContent = `${[...new Set(rms.map(r => r.code))].length} unique RMs`;
+      document.getElementById('kpi3').textContent = totalUnits.toLocaleString();
+      document.getElementById('kpi3s').textContent = `across ${batches.length} batches`;
+      document.getElementById('kpi4').textContent = flagged;
+      document.getElementById('kpi4s').textContent = flagged > 0 ? 'require attention' : 'all clear';
+      const ab = document.getElementById('alertBar');
+      if (flagged > 0) {
+        const flaggedLots = rms.filter(r => r.status === 'Check').map(r => r.lot);
+        const onHold = batches.filter(b => b.status === 'On Hold').map(b => b.batch);
+        ab.style.display = 'flex';
+        document.getElementById('alertText').textContent =
+          `⚠ Action required — Flagged RM lots: ${flaggedLots.join(', ') || 'none'} | Batches on hold: ${onHold.join(', ') || 'none'}`;
+      } else { ab.style.display = 'none'; }
+      document.getElementById('topbarMeta').innerHTML =
+        `<span class="${flagged > 0 ? 'badge badge-warn' : 'badge badge-ok'}">${flagged > 0 ? '⚠ ' + flagged + ' flagged' : 'All clear'}</span>`;
+    }
+
+    function renderCharts() {
+      const { batches, rms, usage } = DATA;
+      Object.values(charts).forEach(c => c.destroy());
+      charts = {};
+      const C = (id, cfg) => { charts[id] = new Chart(document.getElementById(id).getContext('2d'), cfg); };
+      const defaults = { color: '#8fa3bf', font: { family: 'Instrument Sans' } };
+      Chart.defaults.color = defaults.color; Chart.defaults.font.family = defaults.font.family;
+
+      // Batch bar chart
+      C('chartBatches', {
+        type: 'bar', data: {
+          labels: batches.map(b => b.product.length > 16 ? b.product.slice(0, 14) + '…' : b.product),
+          datasets: [{
+            data: batches.map(b => b.qty),
+            backgroundColor: batches.map(b => b.status === 'On Hold' ? 'rgba(239,68,68,0.5)' : 'rgba(245,158,11,0.7)'),
+            borderColor: batches.map(b => b.status === 'On Hold' ? '#ef4444' : '#f59e0b'),
+            borderWidth: 1, borderRadius: 4
+          }]
+        }, options: {
+          plugins: { legend: { display: false } }, scales: {
+            x: { grid: { color: 'rgba(42,58,82,.5)' }, ticks: { font: { size: 11 } } },
+            y: { grid: { color: 'rgba(42,58,82,.5)' }, ticks: { font: { size: 11 } } }
+          }
+        }
+      });
+
+      // Category donut
+      const cats = {}; rms.forEach(r => { cats[r.cat] = (cats[r.cat] || 0) + 1; });
+      C('chartCats', {
+        type: 'doughnut', data: {
+          labels: Object.keys(cats),
+          datasets: [{
+            data: Object.values(cats),
+            backgroundColor: ['#f59e0b', '#14b8a6', '#3b82f6', '#a855f7', '#ef4444', '#22c55e', '#f97316', '#06b6d4'],
+            borderWidth: 2, borderColor: '#1a2236'
+          }]
+        }, options: { plugins: { legend: { position: 'right', labels: { font: { size: 11 }, boxWidth: 12, padding: 10 } } } }
+      });
+
+      // Most used RMs bar
+      const rmUsage = {}; usage.forEach(u => { rmUsage[u.rm] = (rmUsage[u.rm] || 0) + 1; });
+      const sortedRMs = Object.entries(rmUsage).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      C('chartRMs', {
+        type: 'bar', data: {
+          labels: sortedRMs.map(([n]) => n.length > 16 ? n.slice(0, 14) + '…' : n),
+          datasets: [{
+            data: sortedRMs.map(([, v]) => v),
+            backgroundColor: 'rgba(20,184,166,0.65)', borderColor: '#14b8a6', borderWidth: 1, borderRadius: 4,
+            label: 'Batches using this RM'
+          }]
+        }, options: {
+          indexAxis: 'y', plugins: { legend: { display: false } }, scales: {
+            x: { grid: { color: 'rgba(42,58,82,.5)' }, ticks: { stepSize: 1, font: { size: 11 } } },
+            y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+          }
+        }
+      });
+
+      // Status donut
+      const rel = batches.filter(b => b.status === 'Released').length;
+      const hold = batches.filter(b => b.status === 'On Hold').length;
+      C('chartStatus', {
+        type: 'doughnut', data: {
+          labels: ['Released', 'On Hold'],
+          datasets: [{
+            data: [rel, hold], backgroundColor: ['rgba(34,197,94,0.75)', 'rgba(239,68,68,0.65)'],
+            borderWidth: 2, borderColor: '#1a2236'
+          }]
+        }, options: { plugins: { legend: { position: 'bottom', labels: { font: { size: 12 }, boxWidth: 12, padding: 12 } } } }
+      });
+    }
+
+    // ── FORWARD TRACE ─────────────────────────────────────────────────────────────
+    function renderForwardList(filter = '') {
+      const { batches } = DATA; const q = filter.toLowerCase();
+      const items = batches.filter(b => !q || b.batch.toLowerCase().includes(q) || b.product.toLowerCase().includes(q));
+      document.getElementById('fwdList').innerHTML = items.map(b => `
+    <div class="trace-item" onclick="showForwardDetail('${b.batch}',this)">
+      <div class="trace-item-name">${b.product}</div>
+      <div class="trace-item-code">${b.batch}</div>
+      <div class="trace-item-meta">${b.date} · ${b.qty.toLocaleString()} ${b.unit}
+        <span style="margin-left:6px;font-size:10px;font-weight:600;color:${b.status === 'On Hold' ? 'var(--red)' : 'var(--green)'}">${b.status === 'On Hold' ? '⚠ On Hold' : '✓ Released'}</span>
+      </div>
+    </div>`).join('');
+    }
+
+    function showForwardDetail(batchNo, el) {
+      document.querySelectorAll('#fwdList .trace-item').forEach(i => i.classList.remove('active'));
+      el.classList.add('active');
+      const { usage, rms, batches } = DATA;
+      const b = batches.find(x => x.batch === batchNo);
+      const lines = usage.filter(u => u.batch === batchNo);
+      const flagged = lines.filter(u => {
+        const rm = rms.find(r => r.lot === u.lot); return rm && rm.status === 'Check';
+      });
+      document.getElementById('fwdDetail').innerHTML = `
+    <div class="trace-right-hdr">
+      <div class="trace-right-title">${b.product}</div>
+      <div class="trace-right-meta">${b.batch} &nbsp;·&nbsp; Manufactured: ${b.date} &nbsp;·&nbsp; ${b.qty.toLocaleString()} ${b.unit}</div>
+    </div>
+    <div class="chips">
+      <span class="chip chip-blue">${lines.length} raw materials</span>
+      <span class="chip chip-amber">${[...new Set(lines.map(u => u.code))].length} unique RM codes</span>
+      <span class="chip ${flagged.length > 0 ? 'chip-red' : 'chip-green'}">${flagged.length > 0 ? '⚠ ' + flagged.length + ' flagged lots' : 'All lots clear'}</span>
+      <span class="chip ${b.status === 'On Hold' ? 'chip-red' : 'chip-green'}">${b.status}</span>
+    </div>
+    <div class="section-label">Raw materials used in this batch</div>
+    <table class="data-table">
+      <thead><tr><th>RM Name</th><th>RM Code</th><th>Vendor Lot #</th><th>Qty Used</th><th>Expiry</th><th>Status</th></tr></thead>
+      <tbody>${lines.map(u => {
+        const rm = rms.find(r => r.lot === u.lot);
+        const ok = !rm || rm.status !== 'Check';
+        return `<tr>
+          <td style="font-weight:600">${u.rm}</td>
+          <td><span class="lot-pill">${u.code}</span></td>
+          <td><span class="lot-pill">${u.lot}</span></td>
+          <td>${u.qty} ${u.unit}</td>
+          <td>${rm ? rm.expiry : '—'}</td>
+          <td><span class="${ok ? 'status-ok' : 'status-warn'}"><span class="dot ${ok ? 'dot-green' : 'dot-amber'}"></span>${ok ? 'Cleared' : 'Check'}</span></td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table>`;
+    }
+
+    // ── REVERSE TRACE ─────────────────────────────────────────────────────────────
+    function renderReverseList(filter = '') {
+      const { rms } = DATA; const q = filter.toLowerCase();
+      const uniqueRMs = [...new Map(rms.map(r => [r.code, r])).values()];
+      const items = uniqueRMs.filter(r => !q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q));
+      document.getElementById('revList').innerHTML = items.map(r => {
+        const lots = rms.filter(x => x.code === r.code);
+        const flagged = lots.filter(l => l.status === 'Check').length;
+        return `<div class="trace-item" onclick="showReverseDetail('${r.code}',this)">
+      <div class="trace-item-name">${r.name} ${flagged ? '<span style="color:var(--amber);font-size:11px;">⚠</span>' : ''}</div>
+      <div class="trace-item-code">${r.code}</div>
+      <div class="trace-item-meta">${lots.length} lot${lots.length > 1 ? 's' : ''} · ${r.cat}</div>
+    </div>`;
+      }).join('');
+    }
+
+    function showReverseDetail(code, el) {
+      document.querySelectorAll('#revList .trace-item').forEach(i => i.classList.remove('active'));
+      el.classList.add('active');
+      const { rms, usage, batches } = DATA;
+      const rmInfo = rms.find(r => r.code === code);
+      const lots = rms.filter(r => r.code === code);
+      const allBatchNos = [...new Set(usage.filter(u => u.code === code).map(u => u.batch))];
+      const totalUnits = allBatchNos.reduce((s, bn) => {
+        const b = batches.find(x => x.batch === bn); return s + (b ? b.qty : 0);
+      }, 0);
+      const flaggedLots = lots.filter(l => l.status === 'Check');
+      document.getElementById('revDetail').innerHTML = `
+    <div class="trace-right-hdr">
+      <div class="trace-right-title">${rmInfo.name}</div>
+      <div class="trace-right-meta">${rmInfo.code} &nbsp;·&nbsp; ${rmInfo.cat} &nbsp;·&nbsp; Supplied by: ${rmInfo.vendor}</div>
+    </div>
+    ${flaggedLots.length ? `<div class="alert-bar" style="margin-bottom:14px;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      Flagged lot(s): ${flaggedLots.map(l => l.lot).join(', ')} — review required
+    </div>`: ''}
+    <div class="chips">
+      <span class="chip chip-blue">${lots.length} vendor lot${lots.length > 1 ? 's' : ''}</span>
+      <span class="chip chip-amber">${allBatchNos.length} batch${allBatchNos.length > 1 ? 'es' : ''} affected</span>
+      <span class="chip chip-blue">${totalUnits.toLocaleString()} total units exposure</span>
+      <span class="chip ${flaggedLots.length ? 'chip-red' : 'chip-green'}">${flaggedLots.length ? '⚠ Flagged lots present' : 'All lots clear'}</span>
+    </div>
+    <div class="section-label">Vendor lots &amp; affected batches</div>
+    ${lots.map(lot => {
+        const affectedBatches = usage.filter(u => u.lot === lot.lot).map(u => {
+          const b = batches.find(x => x.batch === u.batch);
+          return { batchNo: u.batch, status: b ? b.status : 'Unknown' };
+        });
+        return `<div class="lot-group">
+        <div class="lot-group-hdr">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="lot-pill">${lot.lot}</span>
+            <span style="font-size:12px;color:var(--text2)">Expiry: ${lot.expiry}</span>
+            <span style="font-size:12px;color:var(--text2)">${lot.qty} received</span>
+          </div>
+          <span class="${lot.status === 'Check' ? 'status-warn' : 'status-ok'}">
+            <span class="dot ${lot.status === 'Check' ? 'dot-amber' : 'dot-green'}"></span>
+            ${lot.status === 'Check' ? 'Flagged' : 'Cleared'}
+          </span>
+        </div>
+        <div class="lot-group-batches">
+          ${affectedBatches.length ? affectedBatches.map(ab => `
+            <span class="batch-tag ${ab.status === 'On Hold' ? 'flagged' : ''}" title="${ab.status}">${ab.batchNo}</span>
+          `).join('') : `<span style="font-size:12px;color:var(--text3);">Not yet used in any batch</span>`}
+        </div>
+      </div>`;
+      }).join('')}`;
+    }
+
+    // ── TABLES ────────────────────────────────────────────────────────────────────
+    function renderRMTable() {
+      document.getElementById('rmBody').innerHTML = DATA.rms.map(r => `<tr>
+    <td style="font-weight:600">${r.name}</td>
+    <td><span class="lot-pill">${r.code}</span></td>
+    <td>${r.cat}</td><td>${r.vendor}</td>
+    <td><span class="lot-pill">${r.lot}</span></td>
+    <td>${r.received}</td><td>${r.qty}</td><td>${r.expiry}</td>
+    <td><span class="${r.status === 'Check' ? 'status-warn' : 'status-ok'}"><span class="dot ${r.status === 'Check' ? 'dot-amber' : 'dot-green'}"></span>${r.status === 'Check' ? '⚠ Check' : '✓ Cleared'}</span></td>
+  </tr>`).join('');
+    }
+
+    function renderBatchTable() {
+      document.getElementById('batchBody').innerHTML = DATA.batches.map(b => {
+        const rmsUsed = DATA.usage.filter(u => u.batch === b.batch).length;
+        return `<tr>
+      <td><span class="lot-pill">${b.batch}</span></td>
+      <td style="font-weight:600">${b.product}</td>
+      <td>${b.cat}</td><td>${b.date}</td>
+      <td>${b.qty.toLocaleString()} ${b.unit}</td>
+      <td><span class="${b.status === 'On Hold' ? 'status-hold' : 'status-ok'}"><span class="dot ${b.status === 'On Hold' ? 'dot-red' : 'dot-green'}"></span>${b.status}</span></td>
+      <td>${b.approver}</td><td>${rmsUsed}</td>
+    </tr>`;
+      }).join('');
+    }
+
+    function filterList(listId, q) {
+      if (listId === 'fwdList') renderForwardList(q);
+      else renderReverseList(q);
+    }
+
+    function filterTable(tableId, q) {
+      const rows = document.getElementById(tableId).querySelectorAll('tbody tr');
+      rows.forEach(r => {
+        r.style.display = r.textContent.toLowerCase().includes(q.toLowerCase()) ? '' : 'none';
+      });
+    }
+
+    // ── INIT ──────────────────────────────────────────────────────────────────────
+    render();
+  </script>
+</body>
+
+</html>
